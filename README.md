@@ -2,7 +2,12 @@
 
 Berikut ringkasan perbedaannya: 
  
-- **Kode ini ** =  masih pakai FaceMesh dahi, tapi ditambah **skin segmentation** dan **metode POS** untuk sinyal rPPG.
+- Kode ini =  masih pakai FaceMesh dahi, tapi ditambah **skin segmentation**, **metode POS** untuk sinyal rPPG dan range HR lebih lebar.
+
+***
+
+
+
 
 
 
