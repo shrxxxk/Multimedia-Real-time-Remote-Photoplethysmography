@@ -1,4 +1,9 @@
 # Multimedia-Real-time-Remote-Photoplethysmography
-Repo ini dibuat untuk memenuhi latihan video processing pada mata kuliah multimedia.
+
+Berikut ringkasan perbedaannya: 
+ 
+- **Kode ini ** =  masih pakai FaceMesh dahi, tapi ditambah **skin segmentation** dan **metode POS** untuk sinyal rPPG.
+
+
 
 

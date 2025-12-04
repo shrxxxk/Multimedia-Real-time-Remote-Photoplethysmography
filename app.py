@@ -102,6 +102,30 @@ def draw_rppg_waveform(frame, signal):
     return frame
 
 # =============================
+# Fungsi bantu segmentasi kulit di YCrCb
+def get_skin_mask_ycrcb(bgr_roi):
+
+    if bgr_roi.size == 0:
+        return None
+
+    ycrcb = cv2.cvtColor(bgr_roi, cv2.COLOR_BGR2YCrCb)
+    Y, Cr, Cb = cv2.split(ycrcb)
+
+    # Rentang umum skin di YCrCb (bisa di-tune untuk kondisi kamu)
+    # Y: kecerahan, Cr/Cb: chrominance
+    lower = np.array([0, 135, 85], dtype=np.uint8)
+    upper = np.array([255, 180, 135], dtype=np.uint8)
+
+    mask = cv2.inRange(ycrcb, lower, upper)
+
+    # Sedikit morfologi untuk merapikan
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=1)
+
+    return mask
+
+# =============================
 # Inisialisasi MediaPipe & OpenCV
 # =============================
 mp_face_mesh = mp.solutions.face_mesh
@@ -176,14 +200,47 @@ while True:
 
             cv2.rectangle(frame, (x_min, y_min), (x_max, y_max), (0, 0, 255), 2)
 
-            if roi.size > 0:
-                green_channel = roi[:, :, 1]
-                green_mean = np.mean(green_channel)
+            # setelah menghitung x_min, x_max, y_min, y_max
+        if roi.size != 0:
+            # ==== skin segmentation di YCrCb ====
+            ycrcb = cv2.cvtColor(roi, cv2.COLOR_BGR2YCrCb)
+            lower = np.array([0, 135, 85], dtype=np.uint8)
+            upper = np.array([255, 180, 135], dtype=np.uint8)
+            skin_mask = cv2.inRange(ycrcb, lower, upper)
+
+            # pastikan ada cukup piksel kulit
+            if np.count_nonzero(skin_mask) > 50:
+                roi_float = roi.astype(np.float32) / 255.0
+                R = roi_float[:, :, 2][skin_mask > 0]
+                G = roi_float[:, :, 1][skin_mask > 0]
+                B = roi_float[:, :, 0][skin_mask > 0]
+
+                r_mean = np.mean(R)
+                g_mean = np.mean(G)
+                b_mean = np.mean(B)
+
+                # ==== POS single-frame (versi praktis) ====
+                X = r_mean - b_mean
+                Y = g_mean + b_mean - 2.0 * r_mean
+
+                if 'X_buffer' not in globals():
+                    X_buffer = deque(maxlen=30)
+                    Y_buffer = deque(maxlen=30)
+                X_buffer.append(X)
+                Y_buffer.append(Y)
+
+                if len(Y_buffer) > 5 and np.std(Y_buffer) > 1e-6:
+                    alpha = np.std(X_buffer) / np.std(Y_buffer)
+                    
+                else:
+                    alpha = 1.0
+
+                rppg_val = X - alpha * Y  # sinyal POS
 
                 t = time.time()
-                green_buffer.append(green_mean)
+                green_buffer.append(rppg_val)  # sekarang buffer berisi sinyal POS
                 time_buffer.append(t)
-
+                
     # Estimasi BPM
     if len(green_buffer) >= int(FPS_ESTIMATE_SEC * fps):
         times = np.array(time_buffer)
